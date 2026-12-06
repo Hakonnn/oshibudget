@@ -10,6 +10,7 @@ import {
   getLastBackupDate,
   importJsonBackup,
 } from '../utils/backup'
+import { AuthCard } from '../components/AuthCard'
 
 export function SettingsPage() {
   const oshis = useLiveQuery(() => db.oshis.toArray(), [])
@@ -62,6 +63,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
+        <AuthCard />
       {/* 定期備份提醒 */}
       <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 p-4 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
         <strong>本地資料提醒：</strong>
