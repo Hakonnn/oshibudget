@@ -71,7 +71,7 @@ export function BudgetPage() {
               min="0"
               value={defaultBudget}
               onChange={(e) => setDefaultBudget(e.target.value)}
-              placeholder="5000"
+              placeholder="0"
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm"
             />
           </div>

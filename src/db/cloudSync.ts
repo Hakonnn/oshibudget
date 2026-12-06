@@ -95,7 +95,7 @@ export async function pushLocalToCloud(userId: string): Promise<void> {
   const settingsMap = new Map(settingsRows.map((r) => [r.key, r.value]))
   const { error: settingsErr } = await supabase.from('user_settings').upsert({
     user_id: userId,
-    default_monthly_budget_twd: Number(settingsMap.get('defaultMonthlyBudgetTwd') ?? 5000),
+    default_monthly_budget_twd: Number(settingsMap.get('defaultMonthlyBudgetTwd') ?? 0),
     budget_start_month: String(settingsMap.get('budgetStartMonth') ?? currentMonthString()),
   })
   if (settingsErr) throw settingsErr

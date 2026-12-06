@@ -204,7 +204,7 @@ export async function getBudgetSettings(): Promise<{
   const rows = await db.settings.toArray()
   const map = new Map(rows.map((r) => [r.key, r.value]))
   return {
-    defaultMonthlyBudgetTwd: Number(map.get('defaultMonthlyBudgetTwd') ?? 5000),
+    defaultMonthlyBudgetTwd: Number(map.get('defaultMonthlyBudgetTwd') ?? 0),
     budgetStartMonth: String(
       map.get('budgetStartMonth') ?? currentMonthString(),
     ),
