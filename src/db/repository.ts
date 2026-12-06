@@ -8,6 +8,7 @@ import type {
   PaymentStatus,
 } from '../types/models'
 import { currentMonthString } from '../utils/format'
+import { deleteCloudRow, syncInBackground } from './cloudSync'
 
 /** 1. 新增一筆一般消費（同時建立 Order 與全額 Payment） */
 export async function createRegularOrder(
@@ -36,6 +37,7 @@ export async function createRegularOrder(
     await db.payments.add(payment)
   })
 
+  void syncInBackground()
   return order
 }
 
@@ -45,11 +47,13 @@ export async function deleteOrderWithPayments(orderId: string): Promise<void> {
     await db.payments.where('orderId').equals(orderId).delete()
     await db.orders.delete(orderId)
   })
+  void deleteCloudRow('orders', 'id', orderId)
 }
 
 /** 3. 新增或修改某個月份的自訂預算 */
 export async function upsertMonthlyBudget(budget: MonthlyBudget): Promise<void> {
   await db.monthlyBudgets.put(budget)
+  void syncInBackground()
 }
 
 /** 4. 新增收藏對象（推） */
@@ -61,6 +65,7 @@ export async function createOshi(name: string, color: string): Promise<Oshi> {
     createdAt: new Date().toISOString(),
   }
   await db.oshis.add(oshi)
+  void syncInBackground()
   return oshi
 }
 
@@ -103,6 +108,7 @@ export async function createPreorder(
     }
   })
 
+  void syncInBackground()
   return order
 }
 
@@ -142,6 +148,8 @@ export async function recordPreorderPayment(
       paymentStatus: isPaidOff ? 'paid_off' : 'partial',
     })
   })
+
+  void syncInBackground()
 }
 
 /** 7. 取消預購（可選擇是否將已付金額退款沖銷） */
@@ -175,6 +183,8 @@ export async function cancelPreorder(
       deliveryStatus: 'cancelled',
     })
   })
+
+  void syncInBackground()
 }
 
 /** 8. 更新商品到貨狀態 */
@@ -183,6 +193,7 @@ export async function updateDeliveryStatus(
   deliveryStatus: DeliveryStatus,
 ): Promise<void> {
   await db.orders.update(orderId, { deliveryStatus })
+  void syncInBackground()
 }
 
 /** 9. 讀取預算全域設定（若尚未設定則回傳預設值） */
@@ -212,9 +223,11 @@ export async function saveBudgetSettings(input: {
     },
     { key: 'budgetStartMonth', value: input.budgetStartMonth },
   ])
+  void syncInBackground()
 }
 
 /** 11. 移除某月份的自訂預算（恢復沿用預設月預算） */
 export async function deleteMonthlyBudget(monthKey: string): Promise<void> {
   await db.monthlyBudgets.delete(monthKey)
+  void deleteCloudRow('monthly_budgets', 'month_key', monthKey)
 }

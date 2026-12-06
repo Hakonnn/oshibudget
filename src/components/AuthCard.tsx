@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
-import { LogOut, Mail, ShieldCheck } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { LogOut, Mail, RefreshCw, ShieldCheck } from 'lucide-react'
+import { syncCloudWithLocal } from '../db/cloudSync'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 
@@ -11,6 +12,30 @@ export function AuthCard() {
   const [statusMsg, setStatusMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [syncMsg, setSyncMsg] = useState('')
+
+  useEffect(() => {
+    if (!user) return
+    void handleManualSync(user.id)
+  }, [user?.id])
+
+  async function handleManualSync(userId: string) {
+    setSyncing(true)
+    setSyncMsg('同步中...')
+    try {
+      const action = await syncCloudWithLocal(userId)
+      setSyncMsg(
+        action === 'pushed'
+          ? '已將本地資料備份至雲端！'
+          : '已與雲端帳本同步完成！',
+      )
+    } catch {
+      setSyncMsg('同步失敗，請確認網路連線。')
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   if (!isCloudEnabled || !supabase) {
     return (
@@ -77,6 +102,7 @@ export function AuthCard() {
   async function handleLogout() {
     if (!supabase) return
     await supabase.auth.signOut()
+    setSyncMsg('')
   }
 
   if (user) {
@@ -99,6 +125,20 @@ export function AuthCard() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
           >
             <LogOut className="w-3.5 h-3.5" /> 登出
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {syncMsg || '新增或修改消費時將自動同步至雲端'}
+          </p>
+          <button
+            onClick={() => handleManualSync(user.id)}
+            disabled={syncing}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium disabled:opacity-60 shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? '同步中...' : '立即同步雲端'}
           </button>
         </div>
       </section>
