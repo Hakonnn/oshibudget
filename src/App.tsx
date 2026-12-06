@@ -5,10 +5,13 @@ import { ExpensesPage } from './pages/ExpensesPage'
 
 function App() {
   const [page, setPage] = useState<PageKey>('expenses')
-  const [isDark, setIsDark] = useState(false)
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    return localStorage.getItem('oshibudget-theme') === 'dark'
+  })
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark)
+    localStorage.setItem('oshibudget-theme', isDark ? 'dark' : 'light')
   }, [isDark])
 
   return (

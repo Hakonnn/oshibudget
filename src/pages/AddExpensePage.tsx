@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { calculateOrderCosts } from '../domain/budgetEngine'
 import { createRegularOrder } from '../db/repository'
 import type { Category } from '../types/models'
+import { fetchRateToTwd } from '../utils/exchangeRate'
 import { formatTwd, todayString } from '../utils/format'
 
 const CATEGORIES: Category[] = [
@@ -14,11 +15,7 @@ const CATEGORIES: Category[] = [
   '其他娛樂消費',
 ]
 
-const CURRENCIES = [
-  { code: 'TWD', defaultRate: 1 },
-  { code: 'JPY', defaultRate: 0.22 },
-  { code: 'USD', defaultRate: 32 },
-]
+const CURRENCIES = ['TWD', 'JPY', 'USD', 'KRW']
 
 interface AddExpensePageProps {
   onSaved: () => void
@@ -29,11 +26,10 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
   const [category, setCategory] = useState<Category>('一般周邊')
   const [currency, setCurrency] = useState('TWD')
   const [exchangeRate, setExchangeRate] = useState('1')
+  const [rateHint, setRateHint] = useState('')
+  const [isFetchingRate, setIsFetchingRate] = useState(false)
   const [originalPrice, setOriginalPrice] = useState('')
-  const [shippingTwd, setShippingTwd] = useState('0')
-  const [proxyFeeTwd, setProxyFeeTwd] = useState('0')
-  const [customsTwd, setCustomsTwd] = useState('0')
-  const [otherFeeTwd, setOtherFeeTwd] = useState('0')
+  const [otherFeeTwd, setOtherFeeTwd] = useState('')
   const [orderDate, setOrderDate] = useState(todayString())
   const [paidDate, setPaidDate] = useState(todayString())
   const [paymentMethod, setPaymentMethod] = useState('信用卡')
@@ -43,16 +39,26 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
   const costs = calculateOrderCosts({
     originalPrice: Number(originalPrice) || 0,
     exchangeRate: Number(exchangeRate) || 0,
-    shippingTwd: Number(shippingTwd) || 0,
-    proxyFeeTwd: Number(proxyFeeTwd) || 0,
-    customsTwd: Number(customsTwd) || 0,
     otherFeeTwd: Number(otherFeeTwd) || 0,
   })
 
-  function handleCurrencyChange(code: string) {
+  async function handleCurrencyChange(code: string) {
     setCurrency(code)
-    const found = CURRENCIES.find((c) => c.code === code)
-    if (found) setExchangeRate(String(found.defaultRate))
+    if (code === 'TWD') {
+      setExchangeRate('1')
+      setRateHint('')
+      return
+    }
+    setIsFetchingRate(true)
+    setRateHint('抓取即時匯率中...')
+    const result = await fetchRateToTwd(code)
+    setExchangeRate(String(result.rate))
+    setRateHint(
+      result.source === 'live'
+        ? '已更新為即時匯率（可手動微調）'
+        : '目前離線，已帶入上次快取／預設匯率',
+    )
+    setIsFetchingRate(false)
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -62,7 +68,7 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
       return
     }
     if ((Number(originalPrice) || 0) <= 0) {
-      setError('商品原價必須大於 0')
+      setError('金額必須大於 0')
       return
     }
     setError('')
@@ -75,9 +81,9 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
         currency,
         exchangeRate: Number(exchangeRate) || 1,
         convertedPriceTwd: costs.convertedPriceTwd,
-        shippingTwd: Number(shippingTwd) || 0,
-        proxyFeeTwd: Number(proxyFeeTwd) || 0,
-        customsTwd: Number(customsTwd) || 0,
+        shippingTwd: 0,
+        proxyFeeTwd: 0,
+        customsTwd: 0,
         otherFeeTwd: Number(otherFeeTwd) || 0,
         totalCostTwd: costs.totalCostTwd,
         orderDate,
@@ -134,14 +140,14 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
             onChange={(e) => setPaymentMethod(e.target.value)}
           >
             <option value="信用卡">信用卡</option>
+            <option value="LINE Pay">LINE Pay</option>
             <option value="現金">現金</option>
             <option value="銀行轉帳">銀行轉帳</option>
-            <option value="Apple Pay">Apple Pay</option>
           </select>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div>
           <label className="block text-sm font-medium mb-1">幣別</label>
           <select
@@ -149,13 +155,13 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
             value={currency}
             onChange={(e) => handleCurrencyChange(e.target.value)}
           >
-            {CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>{c.code}</option>
+            {CURRENCIES.map((code) => (
+              <option key={code} value={code}>{code}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">原價 *</label>
+          <label className="block text-sm font-medium mb-1">原始金額 *</label>
           <input
             type="number"
             min="0"
@@ -172,31 +178,28 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
             type="number"
             min="0"
             step="any"
-            className={inputClass}
+            disabled={currency === 'TWD' || isFetchingRate}
+            className={`${inputClass} disabled:opacity-60`}
             value={exchangeRate}
             onChange={(e) => setExchangeRate(e.target.value)}
           />
         </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">其他費用 (TWD)</label>
+          <input
+            type="number"
+            min="0"
+            className={inputClass}
+            value={otherFeeTwd}
+            onChange={(e) => setOtherFeeTwd(e.target.value)}
+            placeholder="0"
+          />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div>
-          <label className="block text-xs text-slate-500 mb-1">國際運費 (TWD)</label>
-          <input type="number" min="0" className={inputClass} value={shippingTwd} onChange={(e) => setShippingTwd(e.target.value)} />
-        </div>
-        <div>
-          <label className="block text-xs text-slate-500 mb-1">代購費 (TWD)</label>
-          <input type="number" min="0" className={inputClass} value={proxyFeeTwd} onChange={(e) => setProxyFeeTwd(e.target.value)} />
-        </div>
-        <div>
-          <label className="block text-xs text-slate-500 mb-1">關稅 (TWD)</label>
-          <input type="number" min="0" className={inputClass} value={customsTwd} onChange={(e) => setCustomsTwd(e.target.value)} />
-        </div>
-        <div>
-          <label className="block text-xs text-slate-500 mb-1">其他費用 (TWD)</label>
-          <input type="number" min="0" className={inputClass} value={otherFeeTwd} onChange={(e) => setOtherFeeTwd(e.target.value)} />
-        </div>
-      </div>
+      {rateHint && (
+        <p className="text-xs text-indigo-600 dark:text-indigo-400">{rateHint}</p>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -214,13 +217,12 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
         <input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} placeholder="選填" />
       </div>
 
-      {/* 即時試算總成本 */}
       <div className="rounded-xl bg-indigo-50 dark:bg-indigo-950/40 p-4 flex items-center justify-between">
         <div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             換算商品價 {formatTwd(costs.convertedPriceTwd)}
           </p>
-          <p className="text-sm font-medium">實際總成本</p>
+          <p className="text-sm font-medium">實際總金額</p>
         </div>
         <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
           {formatTwd(costs.totalCostTwd)}
