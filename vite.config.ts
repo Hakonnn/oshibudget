@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'icon.jpg'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'OshiBudget — 興趣收藏與預算管理',
         short_name: 'OshiBudget',
@@ -21,9 +21,9 @@ export default defineConfig({
         lang: 'zh-Hant',
         icons: [
           {
-            src: 'icon.jpg',
+            src: 'apple-touch-icon.png',
             sizes: '512x512',
-            type: 'image/jpeg',
+            type: 'image/png',
             purpose: 'any maskable',
           },
         ],
