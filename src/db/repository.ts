@@ -7,6 +7,7 @@ import type {
   Payment,
   PaymentStatus,
 } from '../types/models'
+import { currentMonthString } from '../utils/format'
 
 /** 1. 新增一筆一般消費（同時建立 Order 與全額 Payment） */
 export async function createRegularOrder(
@@ -182,4 +183,38 @@ export async function updateDeliveryStatus(
   deliveryStatus: DeliveryStatus,
 ): Promise<void> {
   await db.orders.update(orderId, { deliveryStatus })
+}
+
+/** 9. 讀取預算全域設定（若尚未設定則回傳預設值） */
+export async function getBudgetSettings(): Promise<{
+  defaultMonthlyBudgetTwd: number
+  budgetStartMonth: string
+}> {
+  const rows = await db.settings.toArray()
+  const map = new Map(rows.map((r) => [r.key, r.value]))
+  return {
+    defaultMonthlyBudgetTwd: Number(map.get('defaultMonthlyBudgetTwd') ?? 5000),
+    budgetStartMonth: String(
+      map.get('budgetStartMonth') ?? currentMonthString(),
+    ),
+  }
+}
+
+/** 10. 儲存預算全域設定 */
+export async function saveBudgetSettings(input: {
+  defaultMonthlyBudgetTwd: number
+  budgetStartMonth: string
+}): Promise<void> {
+  await db.settings.bulkPut([
+    {
+      key: 'defaultMonthlyBudgetTwd',
+      value: Math.max(0, Math.round(input.defaultMonthlyBudgetTwd)),
+    },
+    { key: 'budgetStartMonth', value: input.budgetStartMonth },
+  ])
+}
+
+/** 11. 移除某月份的自訂預算（恢復沿用預設月預算） */
+export async function deleteMonthlyBudget(monthKey: string): Promise<void> {
+  await db.monthlyBudgets.delete(monthKey)
 }

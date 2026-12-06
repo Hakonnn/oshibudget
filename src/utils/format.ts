@@ -12,3 +12,8 @@ export function todayString(): string {
   const d = String(now.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
+
+/** 取得本地當月字串（YYYY-MM），例如 "2026-12" */
+export function currentMonthString(): string {
+  return todayString().slice(0, 7)
+}
