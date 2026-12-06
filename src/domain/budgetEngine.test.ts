@@ -217,7 +217,7 @@ describe('OshiBudget 核心預算引擎', () => {
       payments,
     })
     expect(summary.unpaidCommitmentTwd).toBe(0)
-    expect(summary.cumulativePaidTwd).toBe(00)
+    expect(summary.cumulativePaidTwd).toBe(0)
     expect(summary.availableBudgetTwd).toBe(10000)
   })
 })

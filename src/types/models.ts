@@ -76,3 +76,18 @@ export interface BudgetSummary {
   yearPaidTwd: number          // 年度累積支出
   yearRemainingTwd: number     // 剩餘年度額度
 }
+
+export interface Oshi {
+  id: string
+  name: string
+  color: string // 代表色，例如 '#6366f1'
+  avatarDataUrl?: string
+  createdAt: string
+}
+
+export interface AppSettings {
+  defaultMonthlyBudgetTwd: number
+  budgetStartMonth: string // 格式: YYYY-MM
+  theme: 'light' | 'dark' | 'system'
+  lastBackupAt?: string
+}
