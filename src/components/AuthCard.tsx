@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { LogOut, Mail, RefreshCw, ShieldCheck } from 'lucide-react'
+import { KeyRound, LogOut, Mail, RefreshCw, ShieldCheck, UserX } from 'lucide-react'
 import { syncCloudWithLocal } from '../db/cloudSync'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { clearAllData } from '../utils/backup'
 
 export function AuthCard() {
   const { user, loading, isCloudEnabled } = useAuth()
@@ -14,6 +15,22 @@ export function AuthCard() {
   const [submitting, setSubmitting] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
+
+  // 更改密碼狀態
+  const [showChangePwd, setShowChangePwd] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
+
+  // 監聽「點重設密碼信回來」的事件，自動展開改密碼框
+  useEffect(() => {
+    if (!supabase) return
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setShowChangePwd(true)
+        setStatusMsg('請在下方輸入你的新密碼完成重設。')
+      }
+    })
+    return () => listener.subscription.unsubscribe()
+  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -76,7 +93,7 @@ export function AuthCard() {
           password,
         })
         if (error) throw error
-        setStatusMsg('註冊成功！若後台開啟了信箱驗證，請至信箱點擊驗證連結後登入。')
+        setStatusMsg('註冊成功！請至信箱點擊驗證連結後登入。')
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -89,6 +106,65 @@ export function AuthCard() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  async function handleForgotPassword() {
+    if (!supabase) return
+    setErrorMsg('')
+    setStatusMsg('')
+    if (!email.trim()) {
+      setErrorMsg('請先在上方輸入你的電子郵件，再點擊「忘記密碼」')
+      return
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin + window.location.pathname,
+    })
+    if (error) {
+      setErrorMsg(error.message)
+    } else {
+      setStatusMsg('重設密碼信已寄出！請至信箱點擊連結，回到頁面後即可設定新密碼。')
+    }
+  }
+
+  async function handleUpdatePassword(e: FormEvent) {
+    e.preventDefault()
+    if (!supabase) return
+    setErrorMsg('')
+    setStatusMsg('')
+    if (newPassword.length < 6) {
+      setErrorMsg('新密碼至少需要 6 個字元')
+      return
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) {
+      setErrorMsg(error.message)
+    } else {
+      setNewPassword('')
+      setShowChangePwd(false)
+      setStatusMsg('密碼已成功更新！')
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (!supabase) return
+    if (
+      !window.confirm(
+        '警告：刪除帳號將永久移除你的會員資格與雲端所有記帳資料，無法復原！確定要繼續嗎？',
+      )
+    ) {
+      return
+    }
+    const check = window.prompt('請輸入「刪除帳號」四個字作為二次確認：')
+    if (check !== '刪除帳號') return
+
+    const { error } = await supabase.rpc('delete_own_account')
+    if (error) {
+      setErrorMsg(`刪除失敗：${error.message}`)
+      return
+    }
+    await clearAllData()
+    await supabase.auth.signOut()
+    setStatusMsg('帳號與雲端資料已永久刪除。')
   }
 
   async function handleGoogleLogin() {
@@ -108,6 +184,9 @@ export function AuthCard() {
     await supabase.auth.signOut()
     setSyncMsg('')
   }
+
+  const inputClass =
+    'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm'
 
   if (user) {
     return (
@@ -132,25 +211,67 @@ export function AuthCard() {
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-1">
+        {errorMsg && (
+          <p className="rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 px-3 py-2 text-xs">
+            {errorMsg}
+          </p>
+        )}
+        {statusMsg && (
+          <p className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 px-3 py-2 text-xs">
+            {statusMsg}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {syncMsg || '新增或修改消費時將自動同步至雲端'}
           </p>
-          <button
-            onClick={() => handleManualSync(user.id)}
-            disabled={syncing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium disabled:opacity-60 shrink-0"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-            {syncing ? '同步中...' : '立即同步雲端'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => handleManualSync(user.id)}
+              disabled={syncing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? '同步中...' : '立即同步'}
+            </button>
+            <button
+              onClick={() => setShowChangePwd((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium"
+            >
+              <KeyRound className="w-3.5 h-3.5" /> 更改密碼
+            </button>
+            <button
+              onClick={handleDeleteAccount}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-medium"
+            >
+              <UserX className="w-3.5 h-3.5" /> 刪除帳號
+            </button>
+          </div>
         </div>
+
+        {showChangePwd && (
+          <form onSubmit={handleUpdatePassword} className="flex gap-2 pt-2">
+            <input
+              type="password"
+              minLength={6}
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="輸入新密碼（至少 6 碼）"
+              className={inputClass}
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold shrink-0"
+            >
+              確認修改
+            </button>
+          </form>
+        )}
       </section>
     )
   }
-
-  const inputClass =
-    'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm'
 
   return (
     <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
@@ -220,6 +341,18 @@ export function AuthCard() {
           {mode === 'signup' ? '使用 Email 註冊' : '使用 Email 登入'}
         </button>
       </form>
+
+      {mode === 'login' && (
+        <div className="text-right">
+          <button
+            type="button"
+            onClick={handleForgotPassword}
+            className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+          >
+            忘記密碼？寄送重設連結
+          </button>
+        </div>
+      )}
 
       <button
         type="button"
