@@ -1,26 +1,31 @@
-import { Wallet } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Layout, type PageKey } from './components/Layout'
+import { AddExpensePage } from './pages/AddExpensePage'
+import { ExpensesPage } from './pages/ExpensesPage'
 
 function App() {
+  const [page, setPage] = useState<PageKey>('expenses')
+  const [isDark, setIsDark] = useState(false)
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark)
+  }, [isDark])
+
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-        <div className="flex items-center gap-3 mb-3">
-          <div className="p-2.5 rounded-xl bg-sky-50 text-sky-600">
-            <Wallet className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">OshiBudget</h1>
-            <p className="text-sm text-slate-500">興趣收藏與預算管理</p>
-          </div>
+    <Layout
+      currentPage={page}
+      onNavigate={setPage}
+      isDark={isDark}
+      onToggleDark={() => setIsDark((prev) => !prev)}
+    >
+      {page === 'add' && <AddExpensePage onSaved={() => setPage('expenses')} />}
+      {page === 'expenses' && <ExpensesPage onGoAdd={() => setPage('add')} />}
+      {page !== 'add' && page !== 'expenses' && (
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-sm text-slate-500">
+          此頁面將在接下來的階段陸續完成！目前可先體驗「新增消費」與「消費紀錄」。
         </div>
-        <p className="text-sm text-slate-600 leading-relaxed">
-          開發環境建置完成！接下來我們會先打造精準的累積制預算與預購計算引擎。
-        </p>
-        <p className="text">
-          目前預設月預算：NT$5,000
-        </p>
-      </div>
-    </main>
+      )}
+    </Layout>
   )
 }
 
