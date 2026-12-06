@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'icon.jpg'],
       manifest: {
         name: 'OshiBudget — 興趣收藏與預算管理',
         short_name: 'OshiBudget',
@@ -21,9 +21,9 @@ export default defineConfig({
         lang: 'zh-Hant',
         icons: [
           {
-            src: 'icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: 'icon.jpg',
+            sizes: '512x512',
+            type: 'image/jpeg',
             purpose: 'any maskable',
           },
         ],
