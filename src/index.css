@@ -1,3 +1,22 @@
 @import "tailwindcss";
-@import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+html {
+  background-color: #f8fafc;
+}
+
+html.dark {
+  background-color: #020617;
+}
+
+/* 修正 iOS Safari 的 date / month 輸入框預設寬度爆版問題 */
+input[type="date"],
+input[type="month"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  display: block;
+}

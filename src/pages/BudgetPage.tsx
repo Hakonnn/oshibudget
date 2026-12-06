@@ -64,7 +64,7 @@ export function BudgetPage() {
       >
         <h2 className="font-semibold text-base">預設月預算與累積起算日</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs text-slate-500 mb-1">每月預設預算 (TWD)</label>
             <input
               type="number"
@@ -119,20 +119,26 @@ export function BudgetPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 text-center">
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3">
-            <p className="text-xs text-slate-500">年度總預算</p>
-            <p className="font-bold mt-1 tabular-nums">{formatTwd(summary.yearBudgetTwd)}</p>
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 sm:p-3">
+            <p className="text-[11px] sm:text-xs text-slate-500">年度總預算</p>
+            <p className="text-sm sm:text-base font-bold mt-1 tabular-nums">
+              {formatTwd(summary.yearBudgetTwd)}
+            </p>
           </div>
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3">
-            <p className="text-xs text-slate-500">年度累積支出</p>
-            <p className="font-bold mt-1 tabular-nums">{formatTwd(summary.yearPaidTwd)}</p>
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 sm:p-3">
+            <p className="text-[11px] sm:text-xs text-slate-500">年度累積支出</p>
+            <p className="text-sm sm:text-base font-bold mt-1 tabular-nums">
+              {formatTwd(summary.yearPaidTwd)}
+            </p>
           </div>
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3">
-            <p className="text-xs text-slate-500">剩餘年度額度</p>
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 sm:p-3">
+            <p className="text-[11px] sm:text-xs text-slate-500">剩餘年度額度</p>
             <p
-              className={`font-bold mt-1 tabular-nums ${
-                summary.yearRemainingTwd < 0 ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'
+              className={`text-sm sm:text-base font-bold mt-1 tabular-nums ${
+                summary.yearRemainingTwd < 0
+                  ? 'text-rose-500'
+                  : 'text-emerald-600 dark:text-emerald-400'
               }`}
             >
               {formatTwd(summary.yearRemainingTwd)}
