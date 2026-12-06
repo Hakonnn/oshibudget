@@ -30,8 +30,12 @@ export function AuthCard() {
           ? '已將本地資料備份至雲端！'
           : '已與雲端帳本同步完成！',
       )
-    } catch {
-      setSyncMsg('同步失敗，請確認網路連線。')
+    } catch (err) {
+      const detail =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : String(err)
+      setSyncMsg(`同步失敗：${detail}`)
     } finally {
       setSyncing(false)
     }
