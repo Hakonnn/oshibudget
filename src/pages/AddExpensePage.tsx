@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { calculateOrderCosts } from '../domain/budgetEngine'
-import { createRegularOrder } from '../db/repository'
-import type { Category } from '../types/models'
+import { createPreorder, createRegularOrder } from '../db/repository'
+import type { Category, OrderKind } from '../types/models'
 import { fetchRateToTwd } from '../utils/exchangeRate'
 import { formatTwd, todayString } from '../utils/format'
 
@@ -18,10 +18,11 @@ const CATEGORIES: Category[] = [
 const CURRENCIES = ['TWD', 'JPY', 'USD', 'KRW']
 
 interface AddExpensePageProps {
-  onSaved: () => void
+  onSaved: (kind: OrderKind) => void
 }
 
 export function AddExpensePage({ onSaved }: AddExpensePageProps) {
+  const [kind, setKind] = useState<OrderKind>('regular')
   const [name, setName] = useState('')
   const [category, setCategory] = useState<Category>('一般周邊')
   const [currency, setCurrency] = useState('TWD')
@@ -33,6 +34,9 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
   const [orderDate, setOrderDate] = useState(todayString())
   const [paidDate, setPaidDate] = useState(todayString())
   const [paymentMethod, setPaymentMethod] = useState('信用卡')
+  const [depositTwd, setDepositTwd] = useState('')
+  const [expectedBalanceDate, setExpectedBalanceDate] = useState('')
+  const [expectedReleaseDate, setExpectedReleaseDate] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
 
@@ -41,6 +45,8 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
     exchangeRate: Number(exchangeRate) || 0,
     otherFeeTwd: Number(otherFeeTwd) || 0,
   })
+  const depositAmount = Number(depositTwd) || 0
+  const remainingBalance = Math.max(0, costs.totalCostTwd - depositAmount)
 
   async function handleCurrencyChange(code: string) {
     setCurrency(code)
@@ -71,28 +77,42 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
       setError('金額必須大於 0')
       return
     }
+    if (kind === 'preorder' && depositAmount > costs.totalCostTwd) {
+      setError('訂金金額不能大於預估總金額')
+      return
+    }
     setError('')
 
-    await createRegularOrder(
-      {
-        name: name.trim(),
-        category,
-        originalPrice: Number(originalPrice),
-        currency,
-        exchangeRate: Number(exchangeRate) || 1,
-        convertedPriceTwd: costs.convertedPriceTwd,
-        shippingTwd: 0,
-        proxyFeeTwd: 0,
-        customsTwd: 0,
-        otherFeeTwd: Number(otherFeeTwd) || 0,
-        totalCostTwd: costs.totalCostTwd,
-        orderDate,
-        deliveryStatus: 'arrived',
-        note: note.trim(),
-      },
-      { paidDate, paymentMethod },
-    )
-    onSaved()
+    const baseOrder = {
+      name: name.trim(),
+      category,
+      originalPrice: Number(originalPrice),
+      currency,
+      exchangeRate: Number(exchangeRate) || 1,
+      convertedPriceTwd: costs.convertedPriceTwd,
+      shippingTwd: 0,
+      proxyFeeTwd: 0,
+      customsTwd: 0,
+      otherFeeTwd: Number(otherFeeTwd) || 0,
+      totalCostTwd: costs.totalCostTwd,
+      orderDate,
+      expectedBalanceDate: kind === 'preorder' && expectedBalanceDate ? expectedBalanceDate : undefined,
+      expectedReleaseDate: kind === 'preorder' && expectedReleaseDate ? expectedReleaseDate : undefined,
+      deliveryStatus: kind === 'preorder' ? ('not_shipped' as const) : ('arrived' as const),
+      note: note.trim(),
+    }
+
+    if (kind === 'preorder') {
+      await createPreorder(baseOrder, {
+        depositTwd: depositAmount,
+        paidDate,
+        paymentMethod,
+      })
+    } else {
+      await createRegularOrder(baseOrder, { paidDate, paymentMethod })
+    }
+
+    onSaved(kind)
   }
 
   const inputClass =
@@ -103,6 +123,24 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
       onSubmit={handleSubmit}
       className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4"
     >
+      {/* 一般消費 / 預購切換頁籤 */}
+      <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+        {(['regular', 'preorder'] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setKind(tab)}
+            className={`py-2 rounded-lg text-sm font-semibold transition ${
+              kind === tab
+                ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {tab === 'regular' ? '一般消費' : '預購商品'}
+          </button>
+        ))}
+      </div>
+
       {error && (
         <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 px-3 py-2 text-sm">
           {error}
@@ -115,7 +153,7 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
           className={inputClass}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="例如：周年紀念立牌"
+          placeholder={kind === 'preorder' ? '例如：1/7 比例模型' : '例如：周年紀念立牌'}
         />
       </div>
 
@@ -201,13 +239,57 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
         <p className="text-xs text-indigo-600 dark:text-indigo-400">{rateHint}</p>
       )}
 
+      {/* 預購專屬欄位 */}
+      {kind === 'preorder' && (
+        <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 p-4 space-y-3">
+          <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+            預購付款與發售資訊
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium mb-1">已付訂金 (TWD，未付可留空)</label>
+              <input
+                type="number"
+                min="0"
+                className={inputClass}
+                value={depositTwd}
+                onChange={(e) => setDepositTwd(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">預計尾款日期</label>
+              <input
+                type="date"
+                className={inputClass}
+                value={expectedBalanceDate}
+                onChange={(e) => setExpectedBalanceDate(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">預計發售日期</label>
+              <input
+                type="date"
+                className={inputClass}
+                value={expectedReleaseDate}
+                onChange={(e) => setExpectedReleaseDate(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-sm font-medium mb-1">購買日期</label>
+          <label className="block text-sm font-medium mb-1">
+            {kind === 'preorder' ? '下單日期' : '購買日期'}
+          </label>
           <input type="date" className={inputClass} value={orderDate} onChange={(e) => setOrderDate(e.target.value)} />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">付款日期</label>
+          <label className="block text-sm font-medium mb-1">
+            {kind === 'preorder' ? '訂金付款日期' : '付款日期'}
+          </label>
           <input type="date" className={inputClass} value={paidDate} onChange={(e) => setPaidDate(e.target.value)} />
         </div>
       </div>
@@ -217,23 +299,30 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
         <input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} placeholder="選填" />
       </div>
 
-      <div className="rounded-xl bg-indigo-50 dark:bg-indigo-950/40 p-4 flex items-center justify-between">
-        <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            換算商品價 {formatTwd(costs.convertedPriceTwd)}
-          </p>
-          <p className="text-sm font-medium">實際總金額</p>
+      <div className="rounded-xl bg-indigo-50 dark:bg-indigo-950/40 p-4 space-y-1">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium">
+            {kind === 'preorder' ? '預估總金額（立即預留預算）' : '實際總金額'}
+          </span>
+          <span className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+            {formatTwd(costs.totalCostTwd)}
+          </span>
         </div>
-        <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
-          {formatTwd(costs.totalCostTwd)}
-        </p>
+        {kind === 'preorder' && (
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 pt-1">
+            <span>本次實付訂金：{formatTwd(depositAmount)}</span>
+            <span className="font-semibold text-amber-600 dark:text-amber-400">
+              未付款承諾：{formatTwd(remainingBalance)}
+            </span>
+          </div>
+        )}
       </div>
 
       <button
         type="submit"
         className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition"
       >
-        儲存消費紀錄
+        {kind === 'preorder' ? '建立預購單' : '儲存消費紀錄'}
       </button>
     </form>
   )

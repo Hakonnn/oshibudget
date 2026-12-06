@@ -2,10 +2,12 @@ import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from './database'
 import {
+  createOshi,
+  createPreorder,
   createRegularOrder,
   deleteOrderWithPayments,
+  recordPreorderPayment,
   upsertMonthlyBudget,
-  createOshi,
 } from './repository'
 
 describe('IndexedDB 本地資料庫層', () => {
@@ -94,5 +96,48 @@ describe('IndexedDB 本地資料庫層', () => {
     // 3. 檢查結果
     expect(all).toHaveLength(1)     // 裡面應該有幾筆資料？
     expect(all[0].name).toBe('星街彗星')   // 去掉前後空白後的名字是什麼？
+  })
+
+  it('預購付訂金後狀態為已付訂金，補齊尾款後自動變為已付清', async () => {
+    // 1. 建立一筆總額 6000、先付訂金 2000 的預購單
+    const order = await createPreorder(
+      {
+        name: '1/7 比例模型',
+        category: '模型／公仔',
+        originalPrice: 6000,
+        currency: 'TWD',
+        exchangeRate: 1,
+        convertedPriceTwd: 6000,
+        shippingTwd: 0,
+        proxyFeeTwd: 0,
+        customsTwd: 0,
+        otherFeeTwd: 0,
+        totalCostTwd: 6000,
+        orderDate: '2026-12-01',
+        deliveryStatus: 'not_shipped',
+        note: '',
+      },
+      { depositTwd: 2000, paidDate: '2026-12-01', paymentMethod: '銀行轉帳' },
+    )
+
+    // 確認剛下單時的狀態
+    expect(order.paymentStatus).toBe('deposit_paid') // 提示：'deposit_paid'
+
+    // 2. 登記尾款 4000
+    await recordPreorderPayment(order.id, {
+      amountTwd: 4000,
+      paidDate: '2026-12-06',
+      paymentMethod: '銀行轉帳',
+    })
+
+    // 3. 重新從資料庫讀出來檢查
+    const updatedOrder = await db.orders.get(order.id)
+    const savedPayments = await db.payments
+      .where('orderId')
+      .equals(order.id)
+      .toArray()
+
+    expect(updatedOrder?.paymentStatus).toBe('paid_off') // 提示：'paid_off'
+    expect(savedPayments).toHaveLength(2)         // 訂金＋尾款共有幾筆？
   })
 })

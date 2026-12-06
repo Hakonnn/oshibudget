@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Layout, type PageKey } from './components/Layout'
 import { AddExpensePage } from './pages/AddExpensePage'
 import { ExpensesPage } from './pages/ExpensesPage'
+import { PreordersPage } from './pages/PreordersPage'
 
 function App() {
   const [page, setPage] = useState<PageKey>('expenses')
@@ -21,11 +22,16 @@ function App() {
       isDark={isDark}
       onToggleDark={() => setIsDark((prev) => !prev)}
     >
-      {page === 'add' && <AddExpensePage onSaved={() => setPage('expenses')} />}
+      {page === 'add' && (
+        <AddExpensePage
+          onSaved={(kind) => setPage(kind === 'preorder' ? 'preorders' : 'expenses')}
+        />
+      )}
       {page === 'expenses' && <ExpensesPage onGoAdd={() => setPage('add')} />}
-      {page !== 'add' && page !== 'expenses' && (
+      {page === 'preorders' && <PreordersPage onGoAdd={() => setPage('add')} />}
+      {page !== 'add' && page !== 'expenses' && page !== 'preorders' && (
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-sm text-slate-500">
-          此頁面將在接下來的階段陸續完成！目前可先體驗「新增消費」與「消費紀錄」。
+          此頁面將在接下來的階段陸續完成！
         </div>
       )}
     </Layout>
