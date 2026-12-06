@@ -4,6 +4,7 @@ import { syncCloudWithLocal } from '../db/cloudSync'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { clearAllData } from '../utils/backup'
+import { GoogleSignInButton } from './GoogleSignInButton'
 
 export function AuthCard() {
   const { user, loading, isCloudEnabled } = useAuth()
@@ -354,13 +355,7 @@ export function AuthCard() {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={handleGoogleLogin}
-        className="w-full py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
-      >
-        使用 Google 帳號一鍵登入
-      </button>
+      <GoogleSignInButton onError={setErrorMsg} />
     </section>
   )
 }
