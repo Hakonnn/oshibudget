@@ -168,18 +168,6 @@ export function AuthCard() {
     setStatusMsg('帳號與雲端資料已永久刪除。')
   }
 
-  async function handleGoogleLogin() {
-    if (!supabase) return
-    setErrorMsg('')
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin + window.location.pathname,
-      },
-    })
-    if (error) setErrorMsg(error.message)
-  }
-
   async function handleLogout() {
     if (!supabase) return
     await supabase.auth.signOut()
