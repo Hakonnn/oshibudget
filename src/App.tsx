@@ -5,6 +5,8 @@ import { BudgetPage } from './pages/BudgetPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ExpensesPage } from './pages/ExpensesPage'
 import { PreordersPage } from './pages/PreordersPage'
+import { AnalyticsPage } from './pages/AnalyticsPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 function App() {
   const [page, setPage] = useState<PageKey>('dashboard')
@@ -33,11 +35,8 @@ function App() {
       {page === 'expenses' && <ExpensesPage onGoAdd={() => setPage('add')} />}
       {page === 'preorders' && <PreordersPage onGoAdd={() => setPage('add')} />}
       {page === 'budget' && <BudgetPage />}
-      {(page === 'analytics' || page === 'settings') && (
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-sm text-slate-500">
-          此頁面將在階段 7 完成！
-        </div>
-      )}
+      {page === 'analytics' && <AnalyticsPage />}
+      {page === 'settings' && <SettingsPage />}
     </Layout>
   )
 }

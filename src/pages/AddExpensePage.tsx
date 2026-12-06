@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { calculateOrderCosts } from '../domain/budgetEngine'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/database'
 import { createPreorder, createRegularOrder } from '../db/repository'
+import { calculateOrderCosts } from '../domain/budgetEngine'
 import type { Category, OrderKind } from '../types/models'
 import { fetchRateToTwd } from '../utils/exchangeRate'
 import { formatTwd, todayString } from '../utils/format'
@@ -22,6 +24,10 @@ interface AddExpensePageProps {
 }
 
 export function AddExpensePage({ onSaved }: AddExpensePageProps) {
+  // ✅ 修正 1：useLiveQuery 與 useState 要寫在元件函式裡面
+  const oshis = useLiveQuery(() => db.oshis.toArray(), [])
+  const [oshiId, setOshiId] = useState('')
+
   const [kind, setKind] = useState<OrderKind>('regular')
   const [name, setName] = useState('')
   const [category, setCategory] = useState<Category>('一般周邊')
@@ -85,6 +91,7 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
 
     const baseOrder = {
       name: name.trim(),
+      oshiId: oshiId || undefined,
       category,
       originalPrice: Number(originalPrice),
       currency,
@@ -157,7 +164,21 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* ✅ 修正 2：三欄加入「收藏對象」下拉選單 */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label className="block text-sm font-medium mb-1">收藏對象</label>
+          <select
+            className={inputClass}
+            value={oshiId}
+            onChange={(e) => setOshiId(e.target.value)}
+          >
+            <option value="">未指定</option>
+            {oshis?.map((o) => (
+              <option key={o.id} value={o.id}>{o.name}</option>
+            ))}
+          </select>
+        </div>
         <div>
           <label className="block text-sm font-medium mb-1">商品分類</label>
           <select
@@ -266,13 +287,15 @@ export function AddExpensePage({ onSaved }: AddExpensePageProps) {
                 onChange={(e) => setExpectedBalanceDate(e.target.value)}
               />
             </div>
+            {/* ✅ 修正 3：自由填寫預計發售時間 */}
             <div>
-              <label className="block text-xs font-medium mb-1">預計發售日期</label>
+              <label className="block text-xs font-medium mb-1">預計發售時間</label>
               <input
-                type="date"
+                type="text"
                 className={inputClass}
                 value={expectedReleaseDate}
                 onChange={(e) => setExpectedReleaseDate(e.target.value)}
+                placeholder="例如：2027-06、2027 Q3 或 2027"
               />
             </div>
           </div>

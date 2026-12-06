@@ -45,8 +45,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       <section
         className={`rounded-2xl p-5 text-white shadow-sm ${
           isOverBudget
-            ? 'bg-gradient-to-br from-rose-600 to-rose-500'
-            : 'bg-gradient-to-br from-indigo-600 to-violet-600'
+            ? 'bg-linear-to-br from-rose-600 to-rose-500'
+            : 'bg-linear-to-br from-indigo-600 to-violet-600'
         }`}
       >
         <div className="flex items-center justify-between">
