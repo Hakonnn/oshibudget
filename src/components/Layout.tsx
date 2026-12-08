@@ -11,6 +11,8 @@ import {
   Sun,
   Wallet,
 } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
+import type { Language } from '../i18n/translations'
 
 export type PageKey =
   | 'dashboard'
@@ -21,6 +23,8 @@ export type PageKey =
   | 'analytics'
   | 'settings'
 
+type MobilePageKey = 'dashboard' | 'expenses' | 'add' | 'preorders' | 'analytics'
+
 interface LayoutProps {
   currentPage: PageKey
   onNavigate: (page: PageKey) => void
@@ -29,17 +33,17 @@ interface LayoutProps {
   children: ReactNode
 }
 
-const ALL_NAV_ITEMS: { key: PageKey; label: string; icon: typeof Home }[] = [
-  { key: 'dashboard', label: '首頁', icon: Home },
-  { key: 'expenses', label: '消費紀錄', icon: Receipt },
-  { key: 'add', label: '新增消費', icon: PlusCircle },
-  { key: 'preorders', label: '預購管理', icon: Package },
-  { key: 'budget', label: '預算設定', icon: PiggyBank },
-  { key: 'analytics', label: '統計分析', icon: BarChart3 },
-  { key: 'settings', label: '設定備份', icon: Settings },
+const ALL_NAV_ITEMS: { key: PageKey; icon: typeof Home }[] = [
+  { key: 'dashboard', icon: Home },
+  { key: 'expenses', icon: Receipt },
+  { key: 'add', icon: PlusCircle },
+  { key: 'preorders', icon: Package },
+  { key: 'budget', icon: PiggyBank },
+  { key: 'analytics', icon: BarChart3 },
+  { key: 'settings', icon: Settings },
 ]
 
-const MOBILE_NAV_KEYS: PageKey[] = [
+const MOBILE_NAV_KEYS: MobilePageKey[] = [
   'dashboard',
   'expenses',
   'add',
@@ -54,8 +58,11 @@ export function Layout({
   onToggleDark,
   children,
 }: LayoutProps) {
-  const currentTitle =
-    ALL_NAV_ITEMS.find((item) => item.key === currentPage)?.label ?? 'OshiBudget'
+  // ✅ 1. 放在元件函式裡面的最第一行
+  const { lang, setLang, dict } = useI18n()
+
+  // ✅ 2. 標題改從字典讀取
+  const currentTitle = dict.nav[currentPage] ?? 'OshiBudget'
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex">
@@ -68,7 +75,7 @@ export function Layout({
           <span className="font-bold text-lg tracking-tight">OshiBudget</span>
         </div>
         <nav className="space-y-1 flex-1">
-          {ALL_NAV_ITEMS.map(({ key, label, icon: Icon }) => {
+          {ALL_NAV_ITEMS.map(({ key, icon: Icon }) => {
             const active = currentPage === key
             return (
               <button
@@ -81,7 +88,7 @@ export function Layout({
                 }`}
               >
                 <Icon className="w-5 h-5" />
-                {label}
+                {dict.nav[key]}
               </button>
             )
           })}
@@ -91,19 +98,30 @@ export function Layout({
       {/* 主要內容區 */}
       <div className="flex-1 flex flex-col min-w-0">
         <header className="sticky top-0 z-10 h-14 px-4 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur flex items-center justify-between">
-          <h1 className="font-bold text-base md:text-lg">{currentTitle}</h1>
-          <div className="flex items-center gap-1">
+          <h1 className="font-bold text-base md:text-lg truncate">{currentTitle}</h1>
+          <div className="flex items-center gap-1.5">
+            {/* ✅ 3. 語言切換下拉選單 */}
+            <select
+              value={lang}
+              onChange={(e) => setLang(e.target.value as Language)}
+              aria-label="Language"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs font-medium"
+            >
+              <option value="zh-TW">繁中</option>
+              <option value="en">EN</option>
+              <option value="ja">日本語</option>
+            </select>
             <button
               onClick={() => onNavigate('budget')}
               className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              aria-label="預算設定"
+              aria-label={dict.nav.budget}
             >
               <PiggyBank className="w-5 h-5" />
             </button>
             <button
               onClick={() => onNavigate('settings')}
               className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              aria-label="設定與備份"
+              aria-label={dict.nav.settings}
             >
               <Settings className="w-5 h-5" />
             </button>
@@ -139,7 +157,8 @@ export function Layout({
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span>{item.label.slice(0, 2)}</span>
+              {/* ✅ 4. 手機底部短標籤從字典讀取 */}
+              <span>{dict.mobileNav[key]}</span>
             </button>
           )
         })}

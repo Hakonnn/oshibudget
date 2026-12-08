@@ -6,22 +6,17 @@ import {
   recordPreorderPayment,
   updateDeliveryStatus,
 } from '../db/repository'
-import type { DeliveryStatus, PaymentStatus } from '../types/models'
+import { useI18n } from '../i18n/I18nContext'
+import type { DeliveryStatus } from '../types/models'
 import { formatTwd, todayString } from '../utils/format'
-
-const STATUS_LABEL: Record<PaymentStatus, string> = {
-  unpaid: '尚未付款',
-  deposit_paid: '已付訂金',
-  partial: '部分付款',
-  paid_off: '已付清',
-  cancelled: '已取消',
-}
 
 interface PreordersPageProps {
   onGoAdd: () => void
 }
 
 export function PreordersPage({ onGoAdd }: PreordersPageProps) {
+  const { dict } = useI18n()
+  const t = dict.preorders
   const [tab, setTab] = useState<'active' | 'paid_off' | 'cancelled'>('active')
   const [payingOrderId, setPayingOrderId] = useState<string | null>(null)
   const [payAmount, setPayAmount] = useState('')
@@ -35,7 +30,7 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
   const payments = useLiveQuery(() => db.payments.toArray(), [])
 
   if (!orders || !payments) {
-    return <p className="text-sm text-slate-500">載入中...</p>
+    return <p className="text-sm text-slate-500">{dict.loading}</p>
   }
 
   const filtered = orders.filter((o) => {
@@ -70,13 +65,13 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
   }
 
   async function handleCancel(orderId: string, name: string, paidTwd: number) {
-    if (!window.confirm(`確定要取消預購「${name}」嗎？未付款承諾將立即釋放。`)) {
+    if (!window.confirm(`確定要取消預購「${name}」嗎？ / Cancel "${name}"?`)) {
       return
     }
     let refundPaid = false
     if (paidTwd > 0) {
       refundPaid = window.confirm(
-        `此商品已付款 ${formatTwd(paidTwd)}。\n按「確定」＝已退還款項（將沖銷支出）；\n按「取消」＝訂金不退還（保留已付支出）。`,
+        `已付 ${formatTwd(paidTwd)}：按「確定」＝已退還款項（Refunded）；按「取消」＝訂金不退還（Non-refundable）。`,
       )
     }
     await cancelPreorder(orderId, refundPaid, todayString())
@@ -86,9 +81,9 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
     <div className="space-y-4">
       <div className="grid grid-cols-3 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
         {([
-          ['active', '進行中'],
-          ['paid_off', '已付清'],
-          ['cancelled', '已取消'],
+          ['active', t.tabActive],
+          ['paid_off', t.tabPaid],
+          ['cancelled', t.tabCancelled],
         ] as const).map(([key, label]) => (
           <button
             key={key}
@@ -106,14 +101,12 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            這個分類目前沒有預購商品。
-          </p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t.empty}</p>
           <button
             onClick={onGoAdd}
             className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium"
           >
-            新增預購商品
+            {t.addBtn}
           </button>
         </div>
       ) : (
@@ -138,17 +131,19 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 font-medium">
-                        {STATUS_LABEL[order.paymentStatus]}
+                        {dict.paymentStatus[order.paymentStatus]}
                       </span>
-                      <span className="text-xs text-slate-400">{order.category}</span>
+                      <span className="text-xs text-slate-400">
+                        {dict.categories[order.category]}
+                      </span>
                     </div>
                     <h3 className="font-semibold">{order.name}</h3>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 space-x-3">
                       {order.expectedBalanceDate && (
-                        <span>預計尾款：{order.expectedBalanceDate}</span>
+                        <span>{t.expectedBalance}: {order.expectedBalanceDate}</span>
                       )}
                       {order.expectedReleaseDate && (
-                        <span>預計發售：{order.expectedReleaseDate}</span>
+                        <span>{t.expectedRelease}: {order.expectedReleaseDate}</span>
                       )}
                     </div>
                   </div>
@@ -156,13 +151,12 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
                     <p className="font-bold tabular-nums">{formatTwd(order.totalCostTwd)}</p>
                     {isActive && (
                       <p className="text-xs text-amber-600 dark:text-amber-400 tabular-nums">
-                        剩餘 {formatTwd(remaining)}
+                        {t.remaining} {formatTwd(remaining)}
                       </p>
                     )}
                   </div>
                 </div>
 
-                {/* 付款進度條 */}
                 <div className="space-y-1">
                   <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                     <div
@@ -171,12 +165,11 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
                     />
                   </div>
                   <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    <span>已付 {formatTwd(paid)}</span>
+                    <span>{t.paid} {formatTwd(paid)}</span>
                     <span>{percent}%</span>
                   </div>
                 </div>
 
-                {/* 到貨狀態與操作按鈕 */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   {order.paymentStatus !== 'cancelled' && (
                     <select
@@ -186,9 +179,9 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
                       }
                       className="text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5"
                     >
-                      <option value="not_shipped">尚未出貨</option>
-                      <option value="shipped">已出貨</option>
-                      <option value="arrived">已到貨</option>
+                      <option value="not_shipped">{dict.deliveryStatus.not_shipped}</option>
+                      <option value="shipped">{dict.deliveryStatus.shipped}</option>
+                      <option value="arrived">{dict.deliveryStatus.arrived}</option>
                     </select>
                   )}
 
@@ -198,28 +191,27 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
                         onClick={() => openPayForm(order.id, remaining)}
                         className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium"
                       >
-                        登記付款
+                        {t.recordPayment}
                       </button>
                       <button
                         onClick={() => handleCancel(order.id, order.name, paid)}
                         className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-medium"
                       >
-                        取消預購
+                        {t.cancelPreorder}
                       </button>
                     </div>
                   )}
                 </div>
 
-                {/* 展開登記付款小表單 */}
                 {payingOrderId === order.id && (
                   <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 space-y-2 border border-slate-200 dark:border-slate-700">
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <input
                         type="number"
                         min="1"
                         value={payAmount}
                         onChange={(e) => setPayAmount(e.target.value)}
-                        placeholder="付款金額"
+                        placeholder={t.payAmountPlaceholder}
                         className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm"
                       />
                       <input
@@ -231,12 +223,12 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
                       <select
                         value={payMethod}
                         onChange={(e) => setPayMethod(e.target.value)}
-                        className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2 py-1.5 text-sm"
+                        className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm"
                       >
-                        <option value="銀行轉帳">銀行轉帳</option>
-                        <option value="信用卡">信用卡</option>
+                        <option value="銀行轉帳">銀行轉帳 / Bank</option>
+                        <option value="信用卡">信用卡 / Card</option>
                         <option value="LINE Pay">LINE Pay</option>
-                        <option value="現金">現金</option>
+                        <option value="現金">現金 / Cash</option>
                       </select>
                     </div>
                     <div className="flex justify-end gap-2">
@@ -244,13 +236,13 @@ export function PreordersPage({ onGoAdd }: PreordersPageProps) {
                         onClick={() => setPayingOrderId(null)}
                         className="px-3 py-1.5 text-xs text-slate-500"
                       >
-                        取消
+                        {t.cancelBtn}
                       </button>
                       <button
                         onClick={() => handleConfirmPay(order.id)}
                         className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium"
                       >
-                        確認入帳
+                        {t.confirmPay}
                       </button>
                     </div>
                   </div>
