@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   getBaseCurrency,
   saveBaseCurrency,
@@ -41,15 +48,17 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setBaseCurrencyState(currency)
   }
 
+  // 自動把字典裡所有的 (TWD...) 替換成目前選定的本位幣代碼
+  const dict = useMemo(() => {
+    if (baseCurrency === 'TWD') return translations[lang]
+    return JSON.parse(
+      JSON.stringify(translations[lang]).replaceAll('(TWD', `(${baseCurrency}`),
+    ) as (typeof translations)[Language]
+  }, [lang, baseCurrency])
+
   return (
     <I18nContext.Provider
-      value={{
-        lang,
-        setLang,
-        baseCurrency,
-        setBaseCurrency,
-        dict: translations[lang],
-      }}
+      value={{ lang, setLang, baseCurrency, setBaseCurrency, dict }}
     >
       {children}
     </I18nContext.Provider>
